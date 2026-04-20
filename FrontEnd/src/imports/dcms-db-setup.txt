@@ -1,0 +1,218 @@
+-- ============================================
+-- DCMS VERSION 2.0 - COMPLETE DATABASE SETUP
+-- ============================================
+
+CREATE DATABASE IF NOT EXISTS DCMS;
+USE DCMS;
+
+-- 1. ROLE
+CREATE TABLE ROLE (
+    RoleID INT AUTO_INCREMENT PRIMARY KEY,
+    RoleName VARCHAR(50) NOT NULL,
+    AccessLevel INT NOT NULL
+);
+
+-- 2. USER_ACCOUNT
+CREATE TABLE USER_ACCOUNT (
+    UserID INT AUTO_INCREMENT PRIMARY KEY,
+    RoleID INT NOT NULL,
+    Email VARCHAR(100) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
+    IsActive BOOLEAN DEFAULT TRUE,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    LastLoginAt DATETIME,
+    FOREIGN KEY (RoleID) REFERENCES ROLE(RoleID)
+);
+
+-- 3. DEPARTMENT
+CREATE TABLE DEPARTMENT (
+    DepartmentID INT AUTO_INCREMENT PRIMARY KEY,
+    DepartmentName VARCHAR(100) NOT NULL
+);
+
+-- 4. COURSE
+CREATE TABLE COURSE (
+    CourseID INT AUTO_INCREMENT PRIMARY KEY,
+    DepartmentID INT NOT NULL,
+    CourseName VARCHAR(100) NOT NULL,
+    CourseCode VARCHAR(20) NOT NULL,
+    FOREIGN KEY (DepartmentID) REFERENCES DEPARTMENT(DepartmentID)
+);
+
+-- 5. CURRICULUM
+CREATE TABLE CURRICULUM (
+    CurriculumID INT AUTO_INCREMENT PRIMARY KEY,
+    CourseID INT NOT NULL,
+    CurriculumYear YEAR NOT NULL,
+    Description VARCHAR(255),
+    FOREIGN KEY (CourseID) REFERENCES COURSE(CourseID)
+);
+
+-- 6. CURRICULUM_SUBJECT
+CREATE TABLE CURRICULUM_SUBJECT (
+    SubjectID INT AUTO_INCREMENT PRIMARY KEY,
+    CurriculumID INT NOT NULL,
+    SubjectCode VARCHAR(20) NOT NULL,
+    SubjectName VARCHAR(100) NOT NULL,
+    YearLevel INT NOT NULL,
+    Semester INT NOT NULL,
+    FOREIGN KEY (CurriculumID) REFERENCES CURRICULUM(CurriculumID)
+);
+
+-- 7. STUDENT
+CREATE TABLE STUDENT (
+    StudentID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    CurriculumID INT NOT NULL,
+    StudentName VARCHAR(100) NOT NULL,
+    YearLevel INT NOT NULL,
+    Semester INT NOT NULL,
+    FOREIGN KEY (UserID) REFERENCES USER_ACCOUNT(UserID),
+    FOREIGN KEY (CurriculumID) REFERENCES CURRICULUM(CurriculumID)
+);
+
+-- 8. PROFESSOR
+CREATE TABLE PROFESSOR (
+    ProfessorID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    DepartmentID INT NOT NULL,
+    ProfessorName VARCHAR(100) NOT NULL,
+    Specialization VARCHAR(100),
+    FOREIGN KEY (UserID) REFERENCES USER_ACCOUNT(UserID),
+    FOREIGN KEY (DepartmentID) REFERENCES DEPARTMENT(DepartmentID)
+);
+
+-- 9. PROFESSOR_COURSE
+CREATE TABLE PROFESSOR_COURSE (
+    ProfessorCourseID INT AUTO_INCREMENT PRIMARY KEY,
+    ProfessorID INT NOT NULL,
+    CourseID INT NOT NULL,
+    FOREIGN KEY (ProfessorID) REFERENCES PROFESSOR(ProfessorID),
+    FOREIGN KEY (CourseID) REFERENCES COURSE(CourseID)
+);
+
+-- 10. CONSULTATION_CATEGORY
+CREATE TABLE CONSULTATION_CATEGORY (
+    CategoryID INT AUTO_INCREMENT PRIMARY KEY,
+    CategoryName VARCHAR(50) NOT NULL
+);
+
+-- 11. PROFESSOR_SCHEDULE
+CREATE TABLE PROFESSOR_SCHEDULE (
+    ScheduleID INT AUTO_INCREMENT PRIMARY KEY,
+    ProfessorID INT NOT NULL,
+    AvailableDate DATE NOT NULL,
+    StartTime TIME NOT NULL,
+    EndTime TIME NOT NULL,
+    AvailabilityStatus VARCHAR(30) DEFAULT 'Open',
+    CancellationReason VARCHAR(255),
+    CancelledAt DATETIME,
+    CancelledBy INT,
+    FOREIGN KEY (ProfessorID) REFERENCES PROFESSOR(ProfessorID),
+    FOREIGN KEY (CancelledBy) REFERENCES USER_ACCOUNT(UserID)
+);
+
+-- 12. CONSULTATION_REQUEST
+CREATE TABLE CONSULTATION_REQUEST (
+    RequestID INT AUTO_INCREMENT PRIMARY KEY,
+    StudentID INT NOT NULL,
+    ProfessorID INT NOT NULL,
+    ScheduleID INT NOT NULL,
+    AdminID INT,
+    CategoryID INT NOT NULL,
+    SubjectID INT,
+    SpecificConcern VARCHAR(100),
+    Status VARCHAR(30) DEFAULT 'Pending',
+    DateRequested DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ConsultationDate DATE NOT NULL,
+    CancellationReason VARCHAR(255),
+    CancelledBy INT,
+    IsStudentNotified BOOLEAN DEFAULT FALSE,
+    NotifiedAt DATETIME,
+    RescheduledFromID INT,
+    FOREIGN KEY (StudentID) REFERENCES STUDENT(StudentID),
+    FOREIGN KEY (ProfessorID) REFERENCES PROFESSOR(ProfessorID),
+    FOREIGN KEY (ScheduleID) REFERENCES PROFESSOR_SCHEDULE(ScheduleID),
+    FOREIGN KEY (AdminID) REFERENCES USER_ACCOUNT(UserID),
+    FOREIGN KEY (CategoryID) REFERENCES CONSULTATION_CATEGORY(CategoryID),
+    FOREIGN KEY (SubjectID) REFERENCES CURRICULUM_SUBJECT(SubjectID),
+    FOREIGN KEY (CancelledBy) REFERENCES USER_ACCOUNT(UserID),
+    FOREIGN KEY (RescheduledFromID) REFERENCES CONSULTATION_REQUEST(RequestID)
+);
+
+-- 13. CONSULTATION_MINUTES
+CREATE TABLE CONSULTATION_MINUTES (
+    MinutesID INT AUTO_INCREMENT PRIMARY KEY,
+    RequestID INT NOT NULL,
+    ProfessorID INT NOT NULL,
+    AttendanceConfirmed BOOLEAN NOT NULL,
+    TopicsDiscussed TEXT NOT NULL,
+    ResolutionStatus VARCHAR(30) NOT NULL,
+    FollowUpRequired BOOLEAN DEFAULT FALSE,
+    FollowUpNotes TEXT,
+    SubmittedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    IsEditedAfterSubmission BOOLEAN DEFAULT FALSE,
+    EditedAt DATETIME,
+    FOREIGN KEY (RequestID) REFERENCES CONSULTATION_REQUEST(RequestID),
+    FOREIGN KEY (ProfessorID) REFERENCES PROFESSOR(ProfessorID)
+);
+
+-- 14. NOTIFICATION_LOG
+CREATE TABLE NOTIFICATION_LOG (
+    NotificationID INT AUTO_INCREMENT PRIMARY KEY,
+    RequestID INT NOT NULL,
+    RecipientUserID INT NOT NULL,
+    NotificationType VARCHAR(50) NOT NULL,
+    Message TEXT NOT NULL,
+    SentAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    DeliveredAt DATETIME,
+    ReadAt DATETIME,
+    Channel VARCHAR(20) NOT NULL,
+    FOREIGN KEY (RequestID) REFERENCES CONSULTATION_REQUEST(RequestID),
+    FOREIGN KEY (RecipientUserID) REFERENCES USER_ACCOUNT(UserID)
+);
+
+-- 15. AUDIT_LOG
+CREATE TABLE AUDIT_LOG (
+    AuditID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    RequestID INT,
+    Action VARCHAR(100) NOT NULL,
+    OldValue TEXT,
+    NewValue TEXT,
+    Timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    IPAddress VARCHAR(45),
+    FOREIGN KEY (UserID) REFERENCES USER_ACCOUNT(UserID),
+    FOREIGN KEY (RequestID) REFERENCES CONSULTATION_REQUEST(RequestID)
+);
+
+-- ============================================
+-- SAMPLE DATA SO YOUR TABLES ARE NOT EMPTY
+-- ============================================
+
+-- Roles
+INSERT INTO ROLE (RoleName, AccessLevel) VALUES
+('Student', 1),
+('Professor', 2),
+('Secretary', 3),
+('SuperAdmin', 4);
+
+-- Departments
+INSERT INTO DEPARTMENT (DepartmentName) VALUES
+('College of Engineering'),
+('College of Education'),
+('College of Business');
+
+-- Courses
+INSERT INTO COURSE (DepartmentID, CourseName, CourseCode) VALUES
+(1, 'BS Computer Science', 'BSCS'),
+(1, 'BS Information Technology', 'BSIT'),
+(2, 'BS Education', 'BSED');
+
+-- Consultation Categories
+INSERT INTO CONSULTATION_CATEGORY (CategoryName) VALUES
+('Academic'),
+('Thesis / Research'),
+('Grade Inquiry'),
+('Career Guidance'),
+('Personal / Others');

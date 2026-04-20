@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+FrontEnd/node_modules/
+BackEnd/node_modules/
+
+# Build output
+FrontEnd/dist/
+FrontEnd/build/
+
+# Environment files (sensitive)
+BackEnd/.env
+FrontEnd/.env
+FrontEnd/.env.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Migration helper script (not needed in repo)
+BackEnd/src/config/addFeedbackColumns.js
+
+# IDE
+.vscode/
+.idea/
